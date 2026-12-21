@@ -37,12 +37,13 @@ final class ProductService extends BaseService
 
     protected function normalizeCreate(array $input, ?array $actor): array
     {
-        $this->rejectUnknownFields($input, ['name', 'category', 'price', 'stock']);
+        $this->rejectUnknownFields($input, ['name', 'category', 'price', 'stock', 'image_url']);
         $data = [
             'name' => $this->requiredText($input, 'name', 150),
             'category' => $this->category($input),
             'price' => $this->nonNegativeNumber($input, 'price'),
             'stock' => isset($input['stock']) ? $this->nonNegativeInteger($input, 'stock') : 0,
+            'image_url' => $this->imageUrl($input),
         ];
 
         return $data;
@@ -50,7 +51,7 @@ final class ProductService extends BaseService
 
     protected function normalizeUpdate(array $input, ?array $actor, array $row): array
     {
-        $this->rejectUnknownFields($input, ['name', 'category', 'price', 'stock']);
+        $this->rejectUnknownFields($input, ['name', 'category', 'price', 'stock', 'image_url']);
         $data = [];
         if (array_key_exists('name', $input)) {
             $data['name'] = $this->requiredText($input, 'name', 150);
@@ -64,6 +65,9 @@ final class ProductService extends BaseService
         if (array_key_exists('stock', $input)) {
             $data['stock'] = $this->nonNegativeInteger($input, 'stock');
         }
+        if (array_key_exists('image_url', $input)) {
+            $data['image_url'] = $this->imageUrl($input);
+        }
 
         return $data;
     }
@@ -76,6 +80,29 @@ final class ProductService extends BaseService
         }
 
         return $category;
+    }
+
+    private function imageUrl(array $input): string
+    {
+        $imageUrl = $input['image_url'] ?? '';
+        if (!is_string($imageUrl)) {
+            throw new ApiException('image_url must be a string.', 400);
+        }
+
+        $imageUrl = trim($imageUrl);
+        if ($imageUrl === '') {
+            return '';
+        }
+        if (strlen($imageUrl) > 500 || !filter_var($imageUrl, FILTER_VALIDATE_URL)) {
+            throw new ApiException('Image URL must be a valid URL with at most 500 characters.', 400);
+        }
+
+        $scheme = strtolower((string) parse_url($imageUrl, PHP_URL_SCHEME));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new ApiException('Image URL must use http or https.', 400);
+        }
+
+        return $imageUrl;
     }
 
     private function nonNegativeInteger(array $input, string $field): int

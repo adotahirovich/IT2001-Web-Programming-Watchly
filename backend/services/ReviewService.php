@@ -40,8 +40,10 @@ final class ReviewService extends BaseService
         $actor = $this->requireActor($actor);
         $this->rejectUnknownFields($input, ['user_id', 'product_id', 'rating', 'comment']);
         $userId = $actor['role'] === 'admin'
-            ? $this->positiveInteger($input, 'user_id')
-            : $actor['id'];
+            ? (array_key_exists('user_id', $input)
+                ? $this->positiveInteger($input, 'user_id')
+                : (int) $actor['id'])
+            : (int) $actor['id'];
 
         return [
             'user_id' => $userId,

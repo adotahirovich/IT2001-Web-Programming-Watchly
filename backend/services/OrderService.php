@@ -74,9 +74,23 @@ final class OrderService extends BaseService
     {
         $actor = $this->requireActor($actor);
         $allowed = $actor['role'] === 'admin'
-            ? ['user_id', 'items', 'status']
-            : ['items'];
+            ? ['user_id', 'items', 'status', 'delivery_address', 'delivery_city', 'delivery_phone']
+            : ['items', 'delivery_address', 'delivery_city', 'delivery_phone'];
         $this->rejectUnknownFields($input, $allowed);
+
+        $deliveryAddress = $this->requiredText($input, 'delivery_address', 200);
+        $deliveryCity = $this->requiredText($input, 'delivery_city', 100);
+        $deliveryPhone = $this->requiredText($input, 'delivery_phone', 30);
+        if (strlen($deliveryAddress) < 5) {
+            throw new ApiException('Delivery address must be at least 5 characters.', 400);
+        }
+        if (strlen($deliveryCity) < 2) {
+            throw new ApiException('Delivery city must be at least 2 characters.', 400);
+        }
+        if (strlen($deliveryPhone) < 7) {
+            throw new ApiException('Delivery phone must be at least 7 characters.', 400);
+        }
+
         $items = $this->validatedItems($input['items'] ?? null);
         $total = 0.0;
 
@@ -109,6 +123,9 @@ final class OrderService extends BaseService
             'total' => number_format($total, 2, '.', ''),
             'status' => $status,
             'items_json' => json_encode($items, JSON_THROW_ON_ERROR),
+            'delivery_address' => $deliveryAddress,
+            'delivery_city' => $deliveryCity,
+            'delivery_phone' => $deliveryPhone,
         ];
     }
 

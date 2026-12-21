@@ -16,7 +16,7 @@ class EntityDao extends BaseDao
         ],
         'products' => [
             'table' => 'products',
-            'columns' => ['name', 'category', 'price', 'stock'],
+            'columns' => ['name', 'category', 'price', 'stock', 'image_url'],
         ],
         'cart' => [
             'table' => 'cart',
@@ -24,7 +24,7 @@ class EntityDao extends BaseDao
         ],
         'orders' => [
             'table' => 'orders',
-            'columns' => ['user_id', 'total', 'status', 'items_json'],
+            'columns' => ['user_id', 'total', 'status', 'items_json', 'delivery_address', 'delivery_city', 'delivery_phone'],
         ],
         'reviews' => [
             'table' => 'reviews',

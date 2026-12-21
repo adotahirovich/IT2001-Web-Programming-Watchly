@@ -49,6 +49,9 @@ final class AuthService
             'role_id' => (int) $customerRole['id'],
         ]);
 
+        $logger = Flight::get('logger');
+        $logger->info('Successful registration user=' . $id . ' role=customer email=' . $email);
+
         return [
             'user' => $this->publicUser($this->users->findById($id)),
             'token' => $this->token($id, 'customer'),
@@ -69,6 +72,7 @@ final class AuthService
 
         $user = $this->users->findByEmail($email);
         if ($user === null || !password_verify($password, (string) $user['password_hash'])) {
+            Flight::get('logger')->error(RequestLogger::line('401', null, 'Failed login email=' . $email));
             throw new ApiException('Email or password is incorrect.', 401);
         }
 
@@ -77,9 +81,12 @@ final class AuthService
             throw new RuntimeException('The user role is missing from the database.');
         }
 
+        $roleName = (string) $role['name'];
+        Flight::get('logger')->info('Successful login user=' . $user['id'] . ' role=' . $roleName);
+
         return [
             'user' => $this->publicUser($user),
-            'token' => $this->token((int) $user['id'], (string) $role['name']),
+            'token' => $this->token((int) $user['id'], $roleName),
         ];
     }
 
