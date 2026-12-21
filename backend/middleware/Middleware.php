@@ -5,7 +5,7 @@ use Firebase\JWT\Key;
 
 final class WatchlyLogger
 {
-    private string $file;
+    private string $directory;
 
     public function __construct(string $directory)
     {
@@ -13,32 +13,55 @@ final class WatchlyLogger
             throw new RuntimeException('Unable to create the backend log directory.');
         }
 
-        $this->file = rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'api.log';
+        $this->directory = rtrim($directory, DIRECTORY_SEPARATOR);
     }
 
     public function info(string $message): void
     {
-        $this->write('INFO', $message);
+        $this->write('info.log', 'INFO', $message);
     }
 
     public function error(string $message): void
     {
-        $this->write('ERROR', $message);
+        $this->write('error.log', 'ERROR', $message);
     }
 
-    private function write(string $level, string $message): void
+    private function write(string $fileName, string $level, string $message): void
     {
-        $line = sprintf(
-            "[%s] %s %s%s",
-            date(DATE_ATOM),
-            $level,
-            $message,
-            PHP_EOL
-        );
+        $line = sprintf("[%s] %s %s%s", date(DATE_ATOM), $level, $message, PHP_EOL);
+        $path = $this->directory . DIRECTORY_SEPARATOR . $fileName;
 
-        if (file_put_contents($this->file, $line, FILE_APPEND | LOCK_EX) === false) {
+        if (file_put_contents($path, $line, FILE_APPEND | LOCK_EX) === false) {
             error_log(trim($line));
         }
+    }
+}
+
+final class RequestLogger
+{
+    public static float $startedAt = 0.0;
+
+    public static function line(string $status, ?array $user = null, string $detail = ''): string
+    {
+        $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'CLI');
+        $route = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        $elapsed = self::$startedAt > 0
+            ? (int) round((microtime(true) - self::$startedAt) * 1000)
+            : 0;
+        $userId = $user['id'] ?? '-';
+        $role = $user['role'] ?? '-';
+
+        return sprintf(
+            '%s %s %s %s user=%s role=%s %dms%s',
+            $method,
+            $route,
+            $status,
+            $detail,
+            $userId,
+            $role,
+            $elapsed,
+            $detail === '' ? '' : ''
+        );
     }
 }
 
@@ -72,6 +95,7 @@ final class AuthMiddleware
         try {
             $claims = Firebase\JWT\JWT::decode($matches[1], new Key($secret, 'HS256'));
         } catch (Throwable $error) {
+            Flight::get('logger')->error(RequestLogger::line('401', null, 'Invalid or expired access token'));
             throw new ApiException('Invalid or expired access token.', 401);
         }
 
@@ -94,10 +118,31 @@ final class AuthMiddleware
     public static function requireAdmin(?array $user): void
     {
         if ($user === null) {
+            Flight::get('logger')->error(RequestLogger::line('401', null, 'Authentication is required'));
             throw new ApiException('Authentication is required.', 401);
         }
         if ($user['role'] !== 'admin') {
+            Flight::get('logger')->error(RequestLogger::line('403', $user, 'Administrator access is required'));
             throw new ApiException('Administrator access is required.', 403);
+        }
+    }
+
+    public static function requireAnyUser(?array $user): array
+    {
+        if ($user === null) {
+            Flight::get('logger')->error(RequestLogger::line('401', null, 'Authentication is required'));
+            throw new ApiException('Authentication is required.', 401);
+        }
+
+        return $user;
+    }
+
+    public static function role(?array $user, string $requiredRole): void
+    {
+        $user = self::requireAnyUser($user);
+        if ($user['role'] !== $requiredRole) {
+            Flight::get('logger')->error(RequestLogger::line('403', $user, 'Required role: ' . $requiredRole));
+            throw new ApiException('You do not have permission to perform this action.', 403);
         }
     }
 

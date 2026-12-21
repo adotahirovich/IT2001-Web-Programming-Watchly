@@ -16,6 +16,24 @@ Flight::set('flight.base_url', $scriptDirectory === '/' ? '' : rtrim($scriptDire
 Flight::set('config', $config);
 Flight::set('db', $pdo);
 Flight::set('logger', $logger);
+RequestLogger::$startedAt = microtime(true);
+
+register_shutdown_function(static function () use ($logger): void {
+    $status = (string) Flight::response()->status();
+    $user = null;
+    try {
+        $user = AuthMiddleware::user(false);
+    } catch (Throwable) {
+        $user = null;
+    }
+
+    $logger->info(RequestLogger::line($status, $user));
+});
+
+Flight::map('error', static function (Throwable $error) use ($logger): void {
+    $logger->error(RequestLogger::line('500', null, 'Unhandled exception: ' . $error->getMessage()));
+    Flight::json(['message' => 'An unexpected server error occurred.'], 500);
+});
 
 require_once __DIR__ . '/middleware/Middleware.php';
 require __DIR__ . '/routes/api.php';

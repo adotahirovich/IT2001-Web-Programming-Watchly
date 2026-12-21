@@ -108,7 +108,9 @@ Flight::route('GET /api/@entity', static function (string $entity) use ($handle,
         if (!isset($services[$entity])) {
             throw new ApiException('Endpoint not found.', 404);
         }
-        $actor = AuthMiddleware::user(false);
+        $actor = in_array($entity, ['products', 'reviews'], true)
+            ? AuthMiddleware::user(false)
+            : AuthMiddleware::user(true);
         return [200, ['data' => $services[$entity]->list($actor)]];
     });
 });
@@ -121,7 +123,9 @@ Flight::route('GET /api/@entity/@id', static function (string $entity, string $i
         if (!ctype_digit($id) || (int) $id < 1) {
             throw new ApiException('Record ID must be a positive integer.', 400);
         }
-        $actor = AuthMiddleware::user(false);
+        $actor = in_array($entity, ['products', 'reviews'], true)
+            ? AuthMiddleware::user(false)
+            : AuthMiddleware::user(true);
         return [200, ['data' => $services[$entity]->get((int) $id, $actor)]];
     });
 });
@@ -131,7 +135,7 @@ Flight::route('POST /api/@entity', static function (string $entity) use ($handle
         if (!isset($services[$entity])) {
             throw new ApiException('Endpoint not found.', 404);
         }
-        $actor = AuthMiddleware::user(false);
+        $actor = AuthMiddleware::user(true);
         return [201, ['data' => $services[$entity]->create($readBody(), $actor)]];
     });
 });
@@ -145,7 +149,7 @@ foreach (['PUT', 'PATCH'] as $method) {
             if (!ctype_digit($id) || (int) $id < 1) {
                 throw new ApiException('Record ID must be a positive integer.', 400);
             }
-            $actor = AuthMiddleware::user(false);
+            $actor = AuthMiddleware::user(true);
             return [200, ['data' => $services[$entity]->update((int) $id, $readBody(), $actor)]];
         });
     });
@@ -159,7 +163,7 @@ Flight::route('DELETE /api/@entity/@id', static function (string $entity, string
         if (!ctype_digit($id) || (int) $id < 1) {
             throw new ApiException('Record ID must be a positive integer.', 400);
         }
-        $actor = AuthMiddleware::user(false);
+        $actor = AuthMiddleware::user(true);
         $services[$entity]->delete((int) $id, $actor);
         return [200, ['message' => 'Record deleted.']];
     });
